@@ -1782,6 +1782,10 @@ local function CreateConnectionFunction(Instance: InstancesToHook, Method: Metho
 			return
 		end
 
+		if wax.shared.Settings.IgnoredRemotesDropdown.Value[Instance.ClassName] then
+			return
+		end
+
 		local Signal = (Instance :: any)[Method]
 		local Connections = getconnections(Signal)
 		local ConnectionCount = #Connections
@@ -1918,7 +1922,10 @@ local function HandleCallbackLogging(Log, Info, InitialEnv, InitialIdentity, ...
 
 	if Log then
 		Info.InvokeResult = wax.shared.SafePack.Pack(...)
-		Log:Call(Info)
+		local Success, Error = pcall(Log.Call, Log, Info)
+		if not Success then
+			warn("[Cobalt] callback log error:", Error)
+		end
 	end
 
 	return ...
@@ -2232,7 +2239,9 @@ return function(Options: Options?)
 	end
 
 	wax.shared.Connect(game.DescendantAdded:Connect(function(instance)
-		HandleInstance(cloneref(instance))
+		if ClassesToHook[instance.ClassName] then
+			HandleInstance(cloneref(instance))
+		end
 	end))
 
 	--// Initialization \\--
@@ -2398,7 +2407,10 @@ end
 local function HandleLoggingResult(Log, Info, ResultKey, ...)
 	local Result = wax.shared.SafePack.Pack(...)
 	Info[ResultKey] = Result
-	Log:Call(Info)
+	local Success, Error = pcall(Log.Call, Log, Info)
+	if not Success then
+		warn("[Cobalt] result log error:", Error)
+	end
 
 	return ...
 end
@@ -2426,7 +2438,10 @@ local function HandleLogging(TargetInstance: Instance, Method: string, OldFuncti
 		IsExecutor = checkcaller(),
 	}
 	local ShouldBlock = Log:ShouldBlock(Info)
-	Log:Call(Info)
+	local Success, Error = pcall(Log.Call, Log, Info)
+	if not Success then
+		warn("[Cobalt] call log error:", Error)
+	end
 	if ShouldBlock then
 		return
 	end
